@@ -1,0 +1,10 @@
+{
+  "name": "koma-archive",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Koma — 158,679-title manga and anime archive with official reading and streaming links.",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  }
+}
