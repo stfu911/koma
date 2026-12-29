@@ -16,6 +16,8 @@ const MIME = {
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".webp": "image/webp",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
   ".woff2": "font/woff2",
   ".woff": "font/woff",
   ".ttf": "font/ttf",
@@ -24,10 +26,17 @@ const MIME = {
 };
 
 const COMPRESSIBLE = new Set([".html", ".css", ".js", ".json", ".svg", ".txt"]);
+const CACHE_LONG = new Set([".json", ".woff2", ".woff", ".ttf", ".otf", ".jpg", ".png", ".webp", ".mp4", ".webm"]);
 
 const server = http.createServer((req, res) => {
   const urlPath = (req.url || "/").split("?")[0];
-  let rel = decodeURIComponent(urlPath);
+  let rel;
+  try {
+    rel = decodeURIComponent(urlPath);
+  } catch {
+    res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
+    return res.end("Bad Request");
+  }
   if (rel === "/") rel = "/index.html";
 
   const fullPath = path.resolve(ROOT, "." + rel);
@@ -44,10 +53,46 @@ const server = http.createServer((req, res) => {
 
     const ext = path.extname(fullPath).toLowerCase();
     const contentType = MIME[ext] || "application/octet-stream";
+    const cacheControl = CACHE_LONG.has(ext) ? "public, max-age=3600" : "no-cache";
+    const total = stat.size;
+    const range = req.headers.range;
+
+    /* HTTP Range streaming (206 Partial Content) for instant HD video preview */
+    if (range) {
+      const m = /^bytes=(\d*)-(\d*)$/.exec(String(range).trim());
+      if (!m) {
+        res.writeHead(416, { "Content-Range": `bytes */${total}` });
+        return res.end();
+      }
+      const start = m[1] ? parseInt(m[1], 10) : 0;
+      const end = m[2] ? Math.min(parseInt(m[2], 10), total - 1) : Math.min(start + 1024 * 1024 - 1, total - 1);
+      if (start >= total || start > end) {
+        res.writeHead(416, { "Content-Range": `bytes */${total}` });
+        return res.end();
+      }
+      const chunkSize = end - start + 1;
+      res.writeHead(206, {
+        "Content-Range": `bytes ${start}-${end}/${total}`,
+        "Accept-Ranges": "bytes",
+        "Content-Length": chunkSize,
+        "Content-Type": contentType,
+        "Cache-Control": cacheControl,
+      });
+      if (req.method === "HEAD") return res.end();
+      return fs.createReadStream(fullPath, { start, end }).pipe(res);
+    }
+
     const headers = {
       "Content-Type": contentType,
-      "Cache-Control": ext === ".json" || ext === ".woff2" || ext === ".ttf" || ext === ".jpg" ? "public, max-age=3600" : "no-cache",
+      "Accept-Ranges": "bytes",
+      "Cache-Control": cacheControl,
     };
+
+    if (req.method === "HEAD") {
+      headers["Content-Length"] = total;
+      res.writeHead(200, headers);
+      return res.end();
+    }
 
     const acceptEncoding = String(req.headers["accept-encoding"] || "");
     const stream = fs.createReadStream(fullPath);
@@ -58,7 +103,7 @@ const server = http.createServer((req, res) => {
       res.writeHead(200, headers);
       stream.pipe(zlib.createGzip()).pipe(res);
     } else {
-      headers["Content-Length"] = stat.size;
+      headers["Content-Length"] = total;
       res.writeHead(200, headers);
       stream.pipe(res);
     }

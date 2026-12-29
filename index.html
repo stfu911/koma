@@ -11,10 +11,15 @@
   <meta property="og:image" content="og.png">
   <meta name="theme-color" content="#0B0C0E">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preload" as="image" href="bg/poster.jpg">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <a class="skip" href="#main">Skip to catalog</a>
+  <div class="bg-stage" aria-hidden="true">
+    <video id="bgVideo" class="bg-video" src="bg/amv-hd.mp4" poster="bg/poster.jpg" autoplay muted loop playsinline preload="auto"></video>
+    <div class="bg-veil"></div>
+  </div>
   <div class="grain" aria-hidden="true"></div>
   <div class="ambient" aria-hidden="true"></div>
   <div class="impact-frame" id="impactFrame" aria-hidden="true"></div>
@@ -214,6 +219,17 @@
     </div>
   </dialog>
 
+  <aside class="sound-dock" id="soundDock" aria-label="Ambient background audio">
+    <div class="sound-range-wrap">
+      <input type="range" id="soundSlider" class="sound-slider" min="0" max="100" value="55" aria-label="Soothing ambient volume">
+    </div>
+    <button type="button" class="sound-btn" id="soundToggle" aria-pressed="false" aria-label="Enable ambient audio">
+      <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="sound-label" id="soundStatus">Sound</span>
+    </button>
+  </aside>
+
+  <script src="bg-audio.js"></script>
   <script src="sakuga.js"></script>
   <script src="gate.js"></script>
   <script src="app.js"></script>
